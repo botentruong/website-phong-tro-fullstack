@@ -1,0 +1,1 @@
+-- Dữ liệu mẫu được khởi tạo tự động bằng backend/seed.py để tạo mật khẩu bcrypt an toàn.

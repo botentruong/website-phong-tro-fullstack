@@ -1,0 +1,1 @@
+export default {content:['./index.html','./src/**/*.{js,jsx}'],theme:{extend:{fontFamily:{sans:['Be Vietnam Pro','sans-serif']},colors:{brand:{50:'#eef5ff',100:'#dceaff',500:'#3978e8',600:'#2865d6',700:'#1e4fae'}}}},plugins:[]};
