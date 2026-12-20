@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 import os
 import bcrypt
 from sqlalchemy import create_engine, text
@@ -92,18 +93,18 @@ def run_seed():
 
         # 3. Phòng trọ mẫu (8 phòng đủ khu vực, giá, trạng thái, duyệt)
         rooms = [
-            (ct_ids[0], area_ids["Hòa Khánh Bắc"], "Phòng trọ khép kín gần ĐH Sư phạm", 2400000, 22.0, "18 Ngô Thì Nhậm, Hòa Khánh Bắc", "Còn trống", True),
-            (ct_ids[1], area_ids["Hòa Khánh Nam"], "Phòng gác lửng mới xây, giờ tự do", 3200000, 30.0, "45 Tôn Đức Thắng, Hòa Khánh Nam", "Còn trống", True),
-            (ct_ids[2], area_ids["Phạm Như Xương"], "Phòng ban công thoáng, có điều hòa", 2800000, 25.0, "12 Phạm Như Xương, Hòa Khánh Bắc", "Còn trống", True),
-            (ct_ids[3], area_ids["Ngô Thì Nhậm"], "Phòng giá rẻ cho 1–2 sinh viên", 1900000, 18.0, "82 Ngô Thì Nhậm, Hòa Khánh Bắc", "Đã đặt", True),
-            (ct_ids[4], area_ids["Hoàng Thị Loan"], "Căn hộ mini full nội thất gần cầu vượt", 3800000, 32.0, "105 Hoàng Thị Loan, Liên Chiểu", "Còn trống", True),
-            (ct_ids[5], area_ids["Nguyễn Lương Bằng"], "Phòng gần ĐH Bách khoa, có chỗ để xe", 2600000, 24.0, "210 Nguyễn Lương Bằng, Liên Chiểu", "Còn trống", True),
-            (ct_ids[0], area_ids["Phạm Như Xương"], "Phòng mới đăng chờ Admin duyệt", 2300000, 20.0, "34 Phạm Như Xương, Hòa Khánh Bắc", "Tạm ẩn", False),
-            (ct_ids[1], area_ids["Hòa Khánh Nam"], "Phòng tầng 2 yên tĩnh chờ kiểm duyệt", 2700000, 23.0, "67 Tôn Đức Thắng, Hòa Khánh Nam", "Tạm ẩn", False),
+            (ct_ids[0], area_ids["Hòa Khánh Bắc"], "Phòng trọ khép kín gần ĐH Sư phạm", 2400000, 22.0, "18 Ngô Thì Nhậm, Hòa Khánh Bắc", "con_trong", "da_duyet"),
+            (ct_ids[1], area_ids["Hòa Khánh Nam"], "Phòng gác lửng mới xây, giờ tự do", 3200000, 30.0, "45 Tôn Đức Thắng, Hòa Khánh Nam", "con_trong", "da_duyet"),
+            (ct_ids[2], area_ids["Phạm Như Xương"], "Phòng ban công thoáng, có điều hòa", 2800000, 25.0, "12 Phạm Như Xương, Hòa Khánh Bắc", "con_trong", "da_duyet"),
+            (ct_ids[3], area_ids["Ngô Thì Nhậm"], "Phòng giá rẻ cho 1–2 sinh viên", 1900000, 18.0, "82 Ngô Thì Nhậm, Hòa Khánh Bắc", "da_thue", "da_duyet"),
+            (ct_ids[4], area_ids["Hoàng Thị Loan"], "Căn hộ mini full nội thất gần cầu vượt", 3800000, 32.0, "105 Hoàng Thị Loan, Liên Chiểu", "con_trong", "da_duyet"),
+            (ct_ids[5], area_ids["Nguyễn Lương Bằng"], "Phòng gần ĐH Bách khoa, có chỗ để xe", 2600000, 24.0, "210 Nguyễn Lương Bằng, Liên Chiểu", "con_trong", "da_duyet"),
+            (ct_ids[0], area_ids["Phạm Như Xương"], "Phòng mới đăng chờ Admin duyệt", 2300000, 20.0, "34 Phạm Như Xương, Hòa Khánh Bắc", "con_trong", "cho_duyet"),
+            (ct_ids[1], area_ids["Hòa Khánh Nam"], "Phòng tầng 2 yên tĩnh chờ kiểm duyệt", 2700000, 23.0, "67 Tôn Đức Thắng, Hòa Khánh Nam", "con_trong", "cho_duyet"),
         ]
 
         room_ids = []
-        for uid, kid, title, price, m2, addr, status, approved in rooms:
+        for uid, kid, title, price, m2, addr, status, approval_status in rooms:
             existing = conn.execute(
                 text("SELECT id FROM phong_tro WHERE tieu_de = :t"), {"t": title}
             ).scalar()
@@ -112,7 +113,10 @@ def run_seed():
             else:
                 rid = conn.execute(
                     text("""
-                        INSERT INTO phong_tro (chu_tro_id, khu_vuc_id, tieu_de, gia_thue, dien_tich, dia_chi, trang_thai_phong, da_duyet)
+                        INSERT INTO phong_tro (
+                            chu_tro_id, khu_vuc_id, tieu_de, gia_thue, dien_tich,
+                            dia_chi_chi_tiet, trang_thai_phong, trang_thai_duyet
+                        )
                         VALUES (:uid, :kid, :t, :price, :m2, :addr, :st, :ap)
                         RETURNING id
                     """),
@@ -124,7 +128,7 @@ def run_seed():
                         "m2": m2,
                         "addr": addr,
                         "st": status,
-                        "ap": approved,
+                        "ap": approval_status,
                     },
                 ).scalar_one()
                 room_ids.append(rid)
@@ -149,24 +153,25 @@ def run_seed():
             )
 
         # 5. Yêu cầu thuê (6 bản ghi đủ 3 trạng thái)
+        base_date = date.today()
         requests = [
-            (room_ids[0], sv_ids[0], "Chờ duyệt", "Em muốn xem phòng vào chiều mai ạ."),
-            (room_ids[1], sv_ids[1], "Đã chấp nhận", "Cho em đặt giữ phòng đầu tháng sau."),
-            (room_ids[2], sv_ids[2], "Chờ duyệt", "Phòng còn trống không ạ, em ở 2 người."),
-            (room_ids[3], sv_ids[3], "Đã từ chối", "Em cần dọn vào cuối tuần này."),
-            (room_ids[4], sv_ids[4], "Chờ duyệt", "Cho em hỏi chi phí điện nước bao nhiêu ạ?"),
-            (room_ids[5], sv_ids[5], "Đã chấp nhận", "Em đã xem ảnh, hẹn anh 9h sáng thứ 7."),
+            (room_ids[0], sv_ids[0], base_date + timedelta(days=1), "Chờ duyệt", "Em muốn xem phòng vào chiều mai ạ."),
+            (room_ids[1], sv_ids[1], base_date + timedelta(days=2), "Đã chấp nhận", "Cho em đặt giữ phòng đầu tháng sau."),
+            (room_ids[2], sv_ids[2], base_date + timedelta(days=3), "Chờ duyệt", "Phòng còn trống không ạ, em ở 2 người."),
+            (room_ids[3], sv_ids[3], base_date + timedelta(days=4), "Đã từ chối", "Em cần dọn vào cuối tuần này."),
+            (room_ids[4], sv_ids[4], base_date + timedelta(days=5), "Chờ duyệt", "Cho em hỏi chi phí điện nước bao nhiêu ạ?"),
+            (room_ids[5], sv_ids[5], base_date + timedelta(days=6), "Đã chấp nhận", "Em đã xem ảnh, hẹn anh 9h sáng thứ 7."),
         ]
-        for rid, sid, status, note in requests:
+        for rid, sid, visit_date, status, note in requests:
             conn.execute(
                 text("""
-                    INSERT INTO yeu_cau_thue (phong_tro_id, sinh_vien_id, trang_thai, loi_nhan)
-                    SELECT :rid, :sid, :st, :note
+                    INSERT INTO yeu_cau_thue (phong_tro_id, sinh_vien_id, ngay_xem_du_kien, trang_thai, loi_nhan)
+                    SELECT :rid, :sid, :visit_date, :st, :note
                     WHERE NOT EXISTS (
                         SELECT 1 FROM yeu_cau_thue WHERE phong_tro_id = :rid AND sinh_vien_id = :sid
                     )
                 """),
-                {"rid": rid, "sid": sid, "st": status, "note": note},
+                {"rid": rid, "sid": sid, "visit_date": visit_date, "st": status, "note": note},
             )
 
     print("Seed hoàn tất.")
