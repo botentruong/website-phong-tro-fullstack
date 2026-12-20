@@ -1,13 +1,695 @@
-import React,{createContext,useContext,useEffect,useMemo,useState} from 'react';import{createRoot}from'react-dom/client';import{BrowserRouter,Routes,Route,Link,useNavigate,useParams}from'react-router-dom';import axios from'axios';import{Search,MapPin,Heart,User,Menu,X,SlidersHorizontal,ArrowRight,ShieldCheck,Clock,Home,LayoutDashboard,LogOut,Plus,Check,ChevronDown,Phone,CalendarDays,Building2,Users,ClipboardList,Image as ImageIcon,Trash2,Edit3,CheckCircle2,AlertCircle,KeyRound,Wifi,Car,Wind,Sparkles}from'lucide-react';import'./style.css';
-const API=import.meta.env.VITE_API_URL||'http://localhost:8000';const api=axios.create({baseURL:API});api.interceptors.request.use(c=>{const t=localStorage.getItem('token');if(t)c.headers.Authorization=`Bearer ${t}`;return c});
-const Auth=createContext(null);function AuthProvider({children}){const[user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem('user'))}catch{return null}});const login=async(email,password)=>{const{data}=await api.post('/api/auth/login',{email,password});localStorage.setItem('token',data.access_token);localStorage.setItem('user',JSON.stringify(data.user));setUser(data.user);return data.user};const register=async(form)=>{const{data}=await api.post('/api/auth/register',form);localStorage.setItem('token',data.access_token);localStorage.setItem('user',JSON.stringify(data.user));setUser(data.user);return data.user};const logout=()=>{localStorage.removeItem('token');localStorage.removeItem('user');setUser(null)};return <Auth.Provider value={{user,login,register,logout}}>{children}</Auth.Provider>};const useAuth=()=>useContext(Auth);const money=n=>new Intl.NumberFormat('vi-VN').format(n||0)+'đ';const imgFallback='https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=85';
-function Navbar(){const{user,logout}=useAuth();const[open,setOpen]=useState(false);return <header className="nav"><div className="wrap navin"><Link to="/" className="brand"><span className="brandmark"><Home size={20}/></span><span>trọ<span className="brandblue">tốt</span><small>ĐÀ NẴNG</small></span></Link><nav className={open?'navlinks show':'navlinks'}><Link to="/">Tìm phòng</Link>{user&&<Link to="/dashboard">Quản lý của tôi</Link>}<a href="#how">Cách hoạt động</a><a href="#contact">Liên hệ</a></nav><div className="navright">{user?<><span className="userpill"><span className="avatar">{user.full_name?.[0]}</span>{user.full_name?.split(' ').slice(-1)[0]}</span><button className="btn ghost small" onClick={logout}><LogOut size={16}/> Thoát</button></>:<Link className="btn primary small" to="/auth">Đăng nhập <ArrowRight size={16}/></Link>}<button className="iconbtn mobilemenu" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button></div></div></header>}
-function RoomCard({room,onFav,fav}){const cover=room.images?.find(x=>x.is_cover)?.url||room.images?.[0]?.url;return <article className="roomcard"><Link to={`/room/${room.id}`} className="roomphoto"><img src={cover?(cover.startsWith('http')?cover:API+cover):imgFallback} onError={e=>e.currentTarget.src=imgFallback}/><span className="available"><i/> {room.trang_thai_phong==='con_trong'?'Còn phòng':'Đã thuê'}</span></Link><button className={'heart '+(fav?'liked':'')} onClick={()=>onFav(room.id)} aria-label="Lưu yêu thích"><Heart size={18} fill={fav?'currentColor':'none'}/></button><div className="roombody"><div className="eyebrow"><MapPin size={13}/>{room.khu_vuc?.ten_khu_vuc||'Đà Nẵng'}</div><Link to={`/room/${room.id}`}><h3>{room.tieu_de}</h3></Link><p className="address">{room.dia_chi_chi_tiet}</p><div className="roommeta"><span><Building2 size={15}/>{room.dien_tich} m²</span><span><Wind size={15}/>Tiện nghi</span></div><div className="roomfoot"><div><b>{money(room.gia_thue)}</b><small>/ tháng</small></div><Link to={`/room/${room.id}`} className="arrowlink"><ArrowRight size={18}/></Link></div></div></article>}
-function HomePage(){const[rooms,setRooms]=useState([]),[areas,setAreas]=useState([]),[loading,setLoading]=useState(true),[filters,setFilters]=useState({keyword:'',khu_vuc_id:'',min_price:'',max_price:'',min_area:'',con_trong:true,sort:'newest'}),[favorites,setFavorites]=useState([]),[showFilter,setShowFilter]=useState(false);const{user}=useAuth();const[toast,setToast]=useState('');const load=async()=>{setLoading(true);try{const p={...filters};Object.keys(p).forEach(k=>{if(p[k]===''||p[k]===false)delete p[k]});const{data}=await api.get('/api/rooms',{params:p});setRooms(data)}catch{setRooms([])}finally{setLoading(false)}};useEffect(()=>{api.get('/api/rooms/khu-vuc').then(r=>setAreas(r.data)).catch(()=>{});},[]);useEffect(()=>{const t=setTimeout(load,250);return()=>clearTimeout(t)},[filters]);useEffect(()=>{if(user?.role==='student')api.get('/api/favorites/my').then(r=>setFavorites(r.data.map(x=>x.id))).catch(()=>{})},[user]);const fav=async id=>{if(!user){setToast('Đăng nhập tài khoản sinh viên để lưu yêu thích');return}try{if(favorites.includes(id)){await api.delete(`/api/favorites/${id}`);setFavorites(favorites.filter(x=>x!==id))}else{await api.post(`/api/favorites/${id}`);setFavorites([...favorites,id])}}catch(e){setToast(e.response?.data?.detail||'Không thể cập nhật yêu thích')}};return <><section className="hero"><div className="hero-pattern"/><div className="wrap heroin"><div className="hero-copy"><span className="tag"><Sparkles size={14}/> NỀN TẢNG TÌM TRỌ DÀNH CHO SINH VIÊN</span><h1>Tìm nơi ở phù hợp.<br/><em>An tâm bắt đầu</em> hành trình mới.</h1><p>Khám phá phòng trọ đã kiểm duyệt tại Đà Nẵng. Giá rõ ràng, hình ảnh thực tế, kết nối trực tiếp chủ trọ.</p><div className="hero-points"><span><ShieldCheck size={17}/> Tin đăng kiểm duyệt</span><span><MapPin size={17}/> Tập trung Đà Nẵng</span></div></div><div className="hero-art"><div className="hero-image"><img src="https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1000&q=85"/><div className="floating-note"><span className="noteicon"><CheckCircle2 size={18}/></span><span><b>Thông tin minh bạch</b><small>Giá thuê & tiện ích rõ ràng</small></span></div></div><div className="hero-orb"/></div></div></section><main className="wrap maincontent"><div className="sectionhead"><div><span className="kicker">KHÔNG GIAN CỦA BẠN</span><h2>Phòng trọ nổi bật</h2><p>Chọn căn phòng phù hợp với ngân sách và khu vực học tập.</p></div><span className="resultcount">{rooms.length} phòng phù hợp</span></div><div className="searchpanel"><div className="searchfield"><Search size={19}/><input placeholder="Bạn muốn tìm phòng ở đường, khu vực nào?" value={filters.keyword} onChange={e=>setFilters({...filters,keyword:e.target.value})}/></div><div className="searchselect"><MapPin size={17}/><select value={filters.khu_vuc_id} onChange={e=>setFilters({...filters,khu_vuc_id:e.target.value})}><option value="">Tất cả khu vực</option>{areas.map(a=><option key={a.id} value={a.id}>{a.ten_khu_vuc}</option>)}</select></div><button className="btn primary" onClick={load}><Search size={17}/> Tìm phòng</button><button className="btn soft filtertoggle" onClick={()=>setShowFilter(!showFilter)}><SlidersHorizontal size={17}/> Bộ lọc</button>{showFilter&&<div className="filtermore"><label>Giá từ<input type="number" placeholder="1.000.000" value={filters.min_price} onChange={e=>setFilters({...filters,min_price:e.target.value})}/></label><label>Đến<input type="number" placeholder="4.000.000" value={filters.max_price} onChange={e=>setFilters({...filters,max_price:e.target.value})}/></label><label>Diện tích tối thiểu<input type="number" placeholder="18 m²" value={filters.min_area} onChange={e=>setFilters({...filters,min_area:e.target.value})}/></label><label>Sắp xếp<select value={filters.sort} onChange={e=>setFilters({...filters,sort:e.target.value})}><option value="newest">Mới nhất</option><option value="price_asc">Giá thấp đến cao</option><option value="price_desc">Giá cao đến thấp</option><option value="area_desc">Diện tích lớn nhất</option></select></label></div>}</div><div className="chips"><button className={filters.khu_vuc_id===''?'chip active':'chip'} onClick={()=>setFilters({...filters,khu_vuc_id:''})}>Tất cả</button>{areas.slice(0,5).map(a=><button key={a.id} className={String(filters.khu_vuc_id)===String(a.id)?'chip active':'chip'} onClick={()=>setFilters({...filters,khu_vuc_id:String(a.id)})}>{a.ten_khu_vuc}</button>)}<label className="checkchip"><input type="checkbox" checked={filters.con_trong} onChange={e=>setFilters({...filters,con_trong:e.target.checked})}/> Chỉ phòng còn trống</label></div>{loading?<div className="loading">Đang tìm phòng phù hợp…</div>:rooms.length?<div className="roomgrid">{rooms.map(r=><RoomCard key={r.id} room={r} fav={favorites.includes(r.id)} onFav={fav}/>)}</div>:<div className="empty"><div className="emptyicon"><Search/></div><h3>Chưa tìm thấy phòng phù hợp</h3><p>Thử thay đổi khu vực hoặc nới rộng khoảng giá của bạn.</p><button className="btn soft" onClick={()=>setFilters({keyword:'',khu_vuc_id:'',min_price:'',max_price:'',min_area:'',con_trong:false,sort:'newest'})}>Xóa bộ lọc</button></div>}</main><section className="trustsection" id="how"><div className="wrap trustgrid"><div><span className="kicker">TÌM TRỌ DỄ DÀNG HƠN</span><h2>Mọi điều cần biết,<br/>trước khi bạn đến xem.</h2><p>Trọ Tốt giúp sinh viên tiếp cận thông tin phòng trọ rõ ràng, giảm thời gian tìm kiếm và chủ động kết nối với chủ nhà.</p></div><div className="trustitem"><span><ShieldCheck/></span><b>Tin đăng kiểm duyệt</b><p>Nội dung được quản trị viên xét duyệt trước khi hiển thị.</p></div><div className="trustitem"><span><ClipboardList/></span><b>Thông tin rõ ràng</b><p>Giá thuê, tiền cọc, diện tích và chi phí điện nước.</p></div><div className="trustitem"><span><CalendarDays/></span><b>Đặt lịch trực tuyến</b><p>Gửi lịch xem phòng và theo dõi phản hồi từ chủ trọ.</p></div></div></section><Footer/>{toast&&<div className="toast" onClick={()=>setToast('')}>{toast}<X size={15}/></div>}</>}
-function RoomDetail(){const{id}=useParams(),[r,setR]=useState(null),[date,setDate]=useState(''),[note,setNote]=useState(''),[msg,setMsg]=useState('');const{user}=useAuth();useEffect(()=>{api.get(`/api/rooms/${id}`).then(x=>setR(x.data)).catch(()=>setR(false))},[id]);if(r===null)return <div className="loading">Đang tải thông tin phòng…</div>;if(!r)return <div className="wrap empty"><h2>Không tìm thấy phòng</h2><Link to="/" className="btn primary">Về trang chủ</Link></div>;const cover=r.images?.find(x=>x.is_cover)?.url||r.images?.[0]?.url;const book=async()=>{if(!user){setMsg('Vui lòng đăng nhập tài khoản sinh viên để đặt lịch.');return}try{await api.post('/api/bookings',{phong_tro_id:r.id,ngay_xem_du_kien:date,loi_nhan:note});setMsg('Đã gửi yêu cầu xem phòng. Bạn có thể theo dõi trong trang quản lý.')}catch(e){setMsg(e.response?.data?.detail||'Không thể gửi yêu cầu')}};return <><main className="wrap detailpage"><Link to="/" className="backlink">← Quay lại danh sách</Link><div className="detailhead"><div><span className="kicker">CHI TIẾT PHÒNG TRỌ</span><h1>{r.tieu_de}</h1><p><MapPin size={16}/>{r.dia_chi_chi_tiet} · {r.khu_vuc.ten_khu_vuc}</p></div><span className="available"><i/>{r.trang_thai_phong==='con_trong'?'Còn phòng':'Đã thuê'}</span></div><div className="detailgrid"><div><div className="detailphoto"><img src={cover?(cover.startsWith('http')?cover:API+cover):imgFallback}/></div><div className="detailstats"><div><small>Giá thuê mỗi tháng</small><b>{money(r.gia_thue)}</b></div><div><small>Diện tích</small><b>{r.dien_tich} m²</b></div><div><small>Tiền cọc</small><b>{money(r.tien_coc)}</b></div></div><section className="detailbox"><h3>Mô tả phòng</h3><p>{r.mo_ta||'Chủ trọ chưa bổ sung mô tả.'}</p><h3>Chi phí & tiện ích</h3><div className="amenities"><span>Điện: {money(r.gia_dien)}/kWh</span><span>Nước: {money(r.gia_nuoc)}/m³</span>{(r.tien_ich||'').split(',').filter(Boolean).map(x=><span key={x}>{x.trim()}</span>)}</div></section></div><aside className="bookingbox"><h3>Liên hệ chủ trọ</h3><div className="owner"><div className="avatar large">{r.chu_tro.full_name[0]}</div><div><b>{r.chu_tro.full_name}</b><small><ShieldCheck size={13}/> Chủ trọ</small></div></div><a className="btn soft block" href={`tel:${r.chu_tro.phone}`}><Phone size={17}/> {r.chu_tro.phone}</a><hr/><h3>Đặt lịch xem phòng</h3><label>Ngày & giờ dự kiến<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Lời nhắn<textarea rows="3" placeholder="Xin chào, tôi muốn hẹn xem phòng…" value={note} onChange={e=>setNote(e.target.value)}/></label><button className="btn primary block" disabled={!date||r.trang_thai_phong!=='con_trong'} onClick={book}><CalendarDays size={17}/> Gửi yêu cầu xem phòng</button>{msg&&<p className="formmsg">{msg}</p>}<p className="safetip"><ShieldCheck size={15}/> Không chuyển tiền đặt cọc trước khi xem phòng và xác minh thông tin.</p></aside></div></main><Footer/></>}
-function AuthPage(){const{login,register,user}=useAuth(),nav=useNavigate();const[mode,setMode]=useState('login'),[form,setForm]=useState({full_name:'',email:'',phone:'',password:'',role:'student'}),[error,setError]=useState(''),[busy,setBusy]=useState(false);useEffect(()=>{if(user)nav('/dashboard')},[user]);const submit=async e=>{e.preventDefault();setBusy(true);setError('');try{if(mode==='login')await login(form.email,form.password);else await register(form);nav('/dashboard')}catch(e){setError(e.response?.data?.detail||'Có lỗi xảy ra, vui lòng thử lại')}finally{setBusy(false)}};return <main className="authpage"><div className="authvisual"><div className="authbrand"><span className="brandmark"><Home/></span> trọ<span>tốt</span></div><h1>Chỗ ở tốt.<br/>Khởi đầu tốt.</h1><p>Kết nối sinh viên với những không gian sống phù hợp tại Đà Nẵng.</p><img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85"/></div><form className="authform" onSubmit={submit}><Link to="/" className="backlink">← Về trang chủ</Link><span className="kicker">CHÀO MỪNG BẠN</span><h2>{mode==='login'?'Đăng nhập':'Tạo tài khoản mới'}</h2><p>{mode==='login'?'Đăng nhập để lưu phòng và quản lý lịch hẹn.':'Tham gia Trọ Tốt để bắt đầu hành trình tìm trọ.'}</p>{mode==='register'&&<><label>Họ và tên<input required value={form.full_name} onChange={e=>setForm({...form,full_name:e.target.value})} placeholder="Nguyễn Văn A"/></label><label>Số điện thoại<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="0905 123 456"/></label><label>Bạn là<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="student">Sinh viên tìm trọ</option><option value="landlord">Chủ trọ</option></select></label></>}<label>Email<input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="email@example.com"/></label><label>Mật khẩu<input type="password" required minLength="6" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder="Tối thiểu 6 ký tự"/></label>{error&&<p className="error">{error}</p>}<button className="btn primary block" disabled={busy}>{busy?'Đang xử lý…':mode==='login'?'Đăng nhập':'Tạo tài khoản'}</button><p className="switchauth">{mode==='login'?'Chưa có tài khoản?':'Đã có tài khoản?'} <button type="button" onClick={()=>{setMode(mode==='login'?'register':'login');setError('')}}>{mode==='login'?'Đăng ký ngay':'Đăng nhập'}</button></p>{mode==='login'&&<div className="demobox"><b>Tài khoản trải nghiệm</b><small>Admin: admin@phongtro.vn · Chủ trọ: chutro.lan@phongtro.vn</small><small>Sinh viên: truong.sv@ued.udn.vn · Mật khẩu: 123456</small></div>}</form></main>}
-function Dashboard(){const{user}=useAuth(),nav=useNavigate();const[tab,setTab]=useState('overview'),[data,setData]=useState([]),[stats,setStats]=useState(null),[areas,setAreas]=useState([]),[notice,setNotice]=useState('');const[edit,setEdit]=useState(null);useEffect(()=>{if(!user)nav('/auth');else refresh()},[user]);const refresh=async()=>{try{if(user.role==='landlord'){const a=await api.get('/api/rooms/my/list');setData(a.data);const b=await api.get('/api/bookings/landlord');setStats({bookings:b.data});}else if(user.role==='student'){const[a,b]=await Promise.all([api.get('/api/favorites/my'),api.get('/api/bookings/my')]);setData(a.data);setStats({bookings:b.data})}else{const[a,b,c]=await Promise.all([api.get('/api/admin/stats'),api.get('/api/admin/rooms'),api.get('/api/admin/users')]);setStats(a.data);setData(b.data);setAreas(c.data)}}catch(e){setNotice(e.response?.data?.detail||'Không tải được dữ liệu')}};if(!user)return null;const doAction=async fn=>{try{await fn();setNotice('Đã cập nhật thành công');refresh()}catch(e){setNotice(e.response?.data?.detail||'Thao tác thất bại')}};const updateStatus=async r=>doAction(()=>api.patch(`/api/rooms/${r.id}/status`,null,{params:{trang_thai_phong:r.trang_thai_phong==='con_trong'?'da_thue':'con_trong'}}));const bookingAction=(b,status)=>doAction(()=>api.patch(`/api/bookings/${b.id}`,{trang_thai:status}));const tabs=user.role==='admin'?[['overview','Tổng quan'],['rooms','Duyệt tin'],['users','Người dùng']]:user.role==='landlord'?[['overview','Tổng quan'],['rooms','Tin đăng của tôi'],['bookings','Lịch hẹn']]:[['overview','Tổng quan'],['favorites','Phòng yêu thích'],['bookings','Lịch hẹn']];return <main className="wrap dashpage"><div className="dashheading"><div><span className="kicker">KHÔNG GIAN QUẢN LÝ</span><h1>Xin chào, {user.full_name.split(' ').slice(-1)[0]} 👋</h1><p>Quản lý hoạt động và cập nhật thông tin của bạn.</p></div><span className="rolepill">{user.role==='admin'?'Quản trị viên':user.role==='landlord'?'Chủ trọ':'Sinh viên'}</span></div><div className="dashlayout"><aside className="dashnav">{tabs.map(([id,label])=><button key={id} className={tab===id?'selected':''} onClick={()=>setTab(id)}>{id==='overview'?<LayoutDashboard/>:id==='rooms'?<Home/>:id==='bookings'?<CalendarDays/>:id==='users'?<Users/>:<Heart/>}{label}</button>)}<button onClick={()=>{localStorage.clear();location.href='/'}}><LogOut/>Đăng xuất</button></aside><section className="dashcontent">{notice&&<div className="notice" onClick={()=>setNotice('')}>{notice}<X size={15}/></div>}{tab==='overview'&&<><h2>Tổng quan</h2><div className="statgrid">{user.role==='admin'?<><Stat label="Tài khoản" value={stats?.users}/><Stat label="Tin đăng" value={stats?.rooms}/><Stat label="Chờ duyệt" value={stats?.pending}/><Stat label="Lịch hẹn" value={stats?.bookings}/></>:user.role==='landlord'?<><Stat label="Tin đăng của tôi" value={data.length}/><Stat label="Lịch hẹn" value={stats?.bookings?.length}/><Stat label="Chờ xác nhận" value={stats?.bookings?.filter(x=>x.trang_thai==='cho_xac_nhan').length}/></>:<><Stat label="Phòng yêu thích" value={data.length}/><Stat label="Lịch đã gửi" value={stats?.bookings?.length}/><Stat label="Đã xác nhận" value={stats?.bookings?.filter(x=>x.trang_thai==='da_xac_nhan').length}/></>}</div><div className="dashwelcome"><div><h3>{user.role==='landlord'?'Quản lý tin đăng của bạn':user.role==='admin'?'Kiểm duyệt & vận hành hệ thống':'Tiếp tục hành trình tìm phòng'}</h3><p>{user.role==='landlord'?'Cập nhật trạng thái phòng và phản hồi lịch hẹn để sinh viên luôn nhận được thông tin mới nhất.':user.role==='admin'?'Kiểm tra tin đăng mới, quản lý tài khoản và theo dõi hoạt động toàn hệ thống.':'Lưu lại những căn phòng phù hợp và chủ động đặt lịch xem trực tiếp.'}</p><button className="btn primary small" onClick={()=>setTab(user.role==='landlord'?'rooms':user.role==='admin'?'rooms':'favorites')}>Mở quản lý <ArrowRight size={15}/></button></div><div className="welcomeicon"><Sparkles size={40}/></div></div></>}{(tab==='rooms'||tab==='favorites')&&<><div className="dashsectiontitle"><h2>{user.role==='admin'?'Hàng đợi kiểm duyệt':user.role==='landlord'?'Tin đăng của tôi':'Phòng đã lưu'}</h2>{user.role==='landlord'&&<button className="btn primary small" onClick={()=>setEdit({})}><Plus size={16}/> Đăng phòng mới</button>}</div>{data.filter(r=>user.role!=='admin'||r.trang_thai_duyet==='cho_duyet').map(r=><div className="managecard" key={r.id}><img src={(r.images?.[0]?.url?(r.images[0].url.startsWith('http')?r.images[0].url:API+r.images[0].url):imgFallback)}/><div className="manageinfo"><b>{r.tieu_de}</b><small>{r.khu_vuc?.ten_khu_vuc} · {money(r.gia_thue)}/tháng</small><Status status={r.trang_thai_duyet}/>{r.ly_do_tu_choi&&<small className="error">Lý do: {r.ly_do_tu_choi}</small>}</div><div className="manageactions">{user.role==='landlord'?<><button className="btn soft small" onClick={()=>setEdit(r)}><Edit3 size={14}/> Sửa</button><button className="btn soft small" onClick={()=>updateStatus(r)}>{r.trang_thai_phong==='con_trong'?'Đánh dấu đã thuê':'Mở lại phòng'}</button></>:user.role==='admin'?<><button className="btn primary small" onClick={()=>doAction(()=>api.patch(`/api/admin/rooms/${r.id}/moderate`,{trang_thai_duyet:'da_duyet'}))}><Check size={14}/> Duyệt</button><button className="btn danger small" onClick={()=>{const reason=prompt('Nhập lý do từ chối:');if(reason)doAction(()=>api.patch(`/api/admin/rooms/${r.id}/moderate`,{trang_thai_duyet:'tu_choi',ly_do_tu_choi:reason}))}}>Từ chối</button></>:<Link className="btn soft small" to={`/room/${r.id}`}>Xem phòng</Link>}</div></div>)}{!data.length&&<div className="empty"><p>Chưa có dữ liệu ở mục này.</p></div>}</>}{tab==='bookings'&&<><h2>Lịch hẹn xem phòng</h2>{(stats?.bookings||[]).map(b=><div className="bookingrow" key={b.id}><div><b>{b.room_title}</b><small>{b.ngay_xem_du_kien} · {b.sinh_vien?.full_name||'Bạn'}</small><Status status={b.trang_thai}/>{b.loi_nhan&&<small>{b.loi_nhan}</small>}</div>{user.role==='landlord'&&b.trang_thai==='cho_xac_nhan'&&<div><button className="btn primary small" onClick={()=>bookingAction(b,'da_xac_nhan')}>Xác nhận</button> <button className="btn soft small" onClick={()=>bookingAction(b,'tu_choi')}>Từ chối</button></div>}</div>)}{!stats?.bookings?.length&&<div className="empty"><p>Chưa có lịch hẹn nào.</p></div>}</>}{tab==='users'&&<><div className="dashsectiontitle"><h2>Quản lý người dùng</h2><button className="btn primary small" onClick={()=>{const name=prompt('Tên khu vực mới:');if(name)doAction(()=>api.post('/api/admin/khu-vuc',{ten_khu_vuc:name,quan_huyen:'Đà Nẵng'}))}}><Plus size={14}/> Thêm khu vực</button></div>{areas.map(u=><div className="userrow" key={u.id}><div className="avatar">{u.full_name[0]}</div><div><b>{u.full_name}</b><small>{u.email} · {u.role}</small></div><button className="btn soft small" onClick={()=>doAction(()=>api.patch(`/api/admin/users/${u.id}/status`,{is_active:!u.is_active}))}>{u.is_active?'Khóa tài khoản':'Mở khóa'}</button></div>)}</>}</section></div>{edit&&<RoomEditor room={edit} onClose={()=>setEdit(null)} onDone={()=>{setEdit(null);refresh()}}/>}</main>}
-function Stat({label,value}){return <div className="stat"><small>{label}</small><b>{value??'—'}</b></div>}function Status({status}){const map={da_duyet:['Đã duyệt','green'],cho_duyet:['Chờ duyệt','amber'],tu_choi:['Từ chối','red'],con_trong:['Còn phòng','green'],da_thue:['Đã thuê','gray'],cho_xac_nhan:['Chờ xác nhận','amber'],da_xac_nhan:['Đã xác nhận','green']};let [s,c]=map[status]||[status,'gray'];return <span className={`status ${c}`}>{s}</span>}
-function RoomEditor({room,onClose,onDone}){const[areas,setAreas]=useState([]),[form,setForm]=useState({khu_vuc_id:room.khu_vuc_id||'',tieu_de:room.tieu_de||'',dia_chi_chi_tiet:room.dia_chi_chi_tiet||'',gia_thue:room.gia_thue||'',tien_coc:room.tien_coc||0,dien_tich:room.dien_tich||'',gia_dien:room.gia_dien||3500,gia_nuoc:room.gia_nuoc||15000,tien_ich:room.tien_ich||'',mo_ta:room.mo_ta||''}),[files,setFiles]=useState([]),[err,setErr]=useState('');useEffect(()=>{api.get('/api/rooms/khu-vuc').then(x=>setAreas(x.data))},[]);const change=(k,v)=>setForm({...form,[k]:v});const submit=async e=>{e.preventDefault();try{let id;if(room.id){await api.put(`/api/rooms/${room.id}`,{...form,khu_vuc_id:+form.khu_vuc_id,gia_thue:+form.gia_thue,tien_coc:+form.tien_coc,dien_tich:+form.dien_tich,gia_dien:+form.gia_dien,gia_nuoc:+form.gia_nuoc});id=room.id}else{const x=await api.post('/api/rooms',{...form,khu_vuc_id:+form.khu_vuc_id,gia_thue:+form.gia_thue,tien_coc:+form.tien_coc,dien_tich:+form.dien_tich,gia_dien:+form.gia_dien,gia_nuoc:+form.gia_nuoc});id=x.data.id}if(files.length){const fd=new FormData();files.forEach(f=>fd.append('files',f));await api.post(`/api/rooms/${id}/images`,fd)}onDone()}catch(e){setErr(e.response?.data?.detail||'Không lưu được tin đăng')}};return <div className="modalback"><form className="editmodal" onSubmit={submit}><button type="button" className="modalclose" onClick={onClose}><X/></button><h2>{room.id?'Chỉnh sửa tin đăng':'Đăng phòng mới'}</h2><p>Tin đăng sẽ ở trạng thái chờ duyệt sau khi lưu.</p><div className="formgrid"><label className="span2">Tiêu đề<input required value={form.tieu_de} onChange={e=>change('tieu_de',e.target.value)}/></label><label className="span2">Địa chỉ chi tiết<input required value={form.dia_chi_chi_tiet} onChange={e=>change('dia_chi_chi_tiet',e.target.value)}/></label><label>Khu vực<select required value={form.khu_vuc_id} onChange={e=>change('khu_vuc_id',e.target.value)}><option value="">Chọn khu vực</option>{areas.map(a=><option key={a.id} value={a.id}>{a.ten_khu_vuc}</option>)}</select></label><label>Giá thuê (VNĐ)<input type="number" required value={form.gia_thue} onChange={e=>change('gia_thue',e.target.value)}/></label><label>Tiền cọc<input type="number" value={form.tien_coc} onChange={e=>change('tien_coc',e.target.value)}/></label><label>Diện tích (m²)<input type="number" required value={form.dien_tich} onChange={e=>change('dien_tich',e.target.value)}/></label><label>Giá điện<input type="number" value={form.gia_dien} onChange={e=>change('gia_dien',e.target.value)}/></label><label>Giá nước<input type="number" value={form.gia_nuoc} onChange={e=>change('gia_nuoc',e.target.value)}/></label><label className="span2">Tiện ích<input value={form.tien_ich} onChange={e=>change('tien_ich',e.target.value)} placeholder="Wi-Fi, Máy lạnh, Chỗ để xe"/></label><label className="span2">Mô tả<textarea rows="3" value={form.mo_ta} onChange={e=>change('mo_ta',e.target.value)}/></label><label className="span2">Hình ảnh phòng<input type="file" accept="image/*" multiple onChange={e=>setFiles([...e.target.files])}/></label></div>{err&&<p className="error">{err}</p>}<div className="modalactions"><button type="button" className="btn soft" onClick={onClose}>Hủy</button><button className="btn primary">Lưu tin đăng</button></div></form></div>}
-function Footer(){return <footer className="footer" id="contact"><div className="wrap footerin"><div className="brand"><span className="brandmark"><Home/></span><span>trọ<span className="brandblue">tốt</span><small>ĐÀ NẴNG</small></span></div><p>Tìm nơi ở phù hợp, an tâm bắt đầu hành trình mới.</p><small>© 2026 Trọ Tốt Đà Nẵng · Website quản lý phòng trọ sinh viên</small></div></footer>}
-function App(){return <AuthProvider><BrowserRouter><Navbar/><Routes><Route path="/" element={<HomePage/>}/><Route path="/room/:id" element={<RoomDetail/>}/><Route path="/auth" element={<AuthPage/>}/><Route path="/dashboard" element={<Dashboard/>}/></Routes></BrowserRouter></AuthProvider>}createRoot(document.getElementById('root')).render(<App/>);
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import axios from "axios";
+import { Navbar, Footer } from "./components/Layout";
+import { HeroSection, RoomCard } from "./components/HomeUI";
+import "./style.css";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+const api = axios.create({ baseURL: API_URL });
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("trosv_token");
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+const AuthContext = createContext(null);
+const useAuth = () => useContext(AuthContext);
+
+function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("trosv_user") || "null");
+    } catch {
+      return null;
+    }
+  });
+
+  const saveSession = (token, profile) => {
+    localStorage.setItem("trosv_token", token);
+    localStorage.setItem("trosv_user", JSON.stringify(profile));
+    setUser(profile);
+  };
+
+  const login = async (email, password) => {
+    const res = await api.post("/api/auth/login", { email, password });
+    const token = res.data.access_token;
+    localStorage.setItem("trosv_token", token);
+    const me = await api.get("/api/auth/me");
+    saveSession(token, me.data);
+    return me.data;
+  };
+
+  const register = async (payload) => {
+    const res = await api.post("/api/auth/register", payload);
+    return res.data;
+  };
+
+  const logout = () => {
+    localStorage.removeItem("trosv_token");
+    localStorage.removeItem("trosv_user");
+    setUser(null);
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("trosv_token");
+    if (!token) return;
+    api
+      .get("/api/auth/me")
+      .then((res) => {
+        localStorage.setItem("trosv_user", JSON.stringify(res.data));
+        setUser(res.data);
+      })
+      .catch(() => logout());
+  }, []);
+
+  const value = useMemo(() => ({ user, login, register, logout }), [user]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+function normalizeImageUrl(path) {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  return `${API_URL}${path.startsWith("/") ? "" : "/"}${path}`;
+}
+
+function HomePage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const [rooms, setRooms] = useState([]);
+  const [areas, setAreas] = useState([]);
+  const [favIds, setFavIds] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filters, setFilters] = useState({
+    keyword: "",
+    khu_vuc_id: "",
+    max_price: "",
+    min_area: "",
+    only_available: false,
+    sort: "newest",
+  });
+
+  useEffect(() => {
+    api
+      .get("/api/rooms/khu-vuc")
+      .then((res) => setAreas(res.data || []))
+      .catch(() => setAreas([]));
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const params = {};
+    if (filters.keyword.trim()) params.keyword = filters.keyword.trim();
+    if (filters.khu_vuc_id) params.khu_vuc_id = filters.khu_vuc_id;
+    if (filters.max_price) params.max_price = filters.max_price;
+    if (filters.min_area) params.min_area = filters.min_area;
+    if (filters.only_available) params.only_available = true;
+    if (filters.sort) params.sort = filters.sort;
+
+    api
+      .get("/api/rooms", { params })
+      .then((res) => {
+        if (!active) return;
+        const list = (res.data || []).map((r) => ({
+          ...r,
+          anh_dai_dien: normalizeImageUrl(
+            r.anh_dai_dien || r.images?.find((i) => i.la_anh_dai_dien)?.duong_dan_anh || r.images?.[0]?.duong_dan_anh
+          ),
+        }));
+        setRooms(list);
+      })
+      .catch(() => {
+        if (active) setRooms([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [filters]);
+
+  useEffect(() => {
+    if (user?.role !== "student") {
+      setFavIds([]);
+      return;
+    }
+    api
+      .get("/api/favorites/my")
+      .then((res) => setFavIds((res.data || []).map((x) => x.phong_tro_id || x.id)))
+      .catch(() => setFavIds([]));
+  }, [user]);
+
+  const toggleFav = async (roomId) => {
+    if (!user) {
+      navigate("/auth");
+      return;
+    }
+    if (user.role !== "student") return;
+
+    const exists = favIds.includes(roomId);
+    try {
+      if (exists) {
+        await api.delete(`/api/favorites/${roomId}`);
+        setFavIds((prev) => prev.filter((id) => id !== roomId));
+      } else {
+        await api.post(`/api/favorites/${roomId}`);
+        setFavIds((prev) => [...prev, roomId]);
+      }
+    } catch {
+      // Bỏ qua nếu thao tác bị từ chối
+    }
+  };
+
+  const availableCount = rooms.filter((r) => r.trang_thai_phong === "con_trong").length;
+
+  return (
+    <div>
+      <HeroSection
+        totalRooms={rooms.length}
+        availableRooms={availableCount}
+        totalAreas={areas.length}
+      />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setFilters((f) => ({ ...f, khu_vuc_id: "" }))}
+            className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition ${
+              filters.khu_vuc_id === ""
+                ? "bg-teal-700 text-white"
+                : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            Tất cả khu vực
+          </button>
+          {areas.map((area) => (
+            <button
+              key={area.id}
+              onClick={() => setFilters((f) => ({ ...f, khu_vuc_id: String(area.id) }))}
+              className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition ${
+                String(filters.khu_vuc_id) === String(area.id)
+                  ? "bg-teal-700 text-white"
+                  : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              {area.ten_khu_vuc}
+            </button>
+          ))}
+        </div>
+
+        <div className="card-surface p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
+          <input
+            value={filters.keyword}
+            onChange={(e) => setFilters((f) => ({ ...f, keyword: e.target.value }))}
+            placeholder="Tìm theo đường, kiệt, tiêu đề, tiện ích..."
+            className="lg:col-span-2 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+          <select
+            value={filters.khu_vuc_id}
+            onChange={(e) => setFilters((f) => ({ ...f, khu_vuc_id: e.target.value }))}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          >
+            <option value="">Tất cả khu vực Đà Nẵng</option>
+            {areas.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.ten_khu_vuc}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filters.max_price}
+            onChange={(e) => setFilters((f) => ({ ...f, max_price: e.target.value }))}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          >
+            <option value="">Tất cả mức giá</option>
+            <option value="2000000">Dưới 2 triệu</option>
+            <option value="3000000">Dưới 3 triệu</option>
+            <option value="4000000">Dưới 4 triệu</option>
+          </select>
+          <select
+            value={filters.min_area}
+            onChange={(e) => setFilters((f) => ({ ...f, min_area: e.target.value }))}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          >
+            <option value="">Diện tích bất kỳ</option>
+            <option value="18">Từ 18 m²</option>
+            <option value="25">Từ 25 m²</option>
+            <option value="30">Từ 30 m²</option>
+          </select>
+          <button
+            onClick={() =>
+              setFilters({
+                keyword: "",
+                khu_vuc_id: "",
+                max_price: "",
+                min_area: "",
+                only_available: false,
+                sort: "newest",
+              })
+            }
+            className="px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50"
+          >
+            Đặt lại bộ lọc
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-slate-900">
+            Danh sách phòng trọ ({rooms.length} kết quả)
+          </h2>
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={filters.only_available}
+              onChange={(e) => setFilters((f) => ({ ...f, only_available: e.target.checked }))}
+              className="rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+            />
+            Chỉ hiển thị phòng còn trống
+          </label>
+        </div>
+
+        {loading ? (
+          <div className="card-surface p-10 text-center text-slate-500">Đang tải danh sách phòng...</div>
+        ) : rooms.length === 0 ? (
+          <div className="card-surface p-10 text-center text-slate-500">
+            Không tìm thấy phòng phù hợp với bộ lọc hiện tại.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {rooms.map((room) => (
+              <RoomCard
+                key={room.id}
+                room={room}
+                isFav={favIds.includes(room.id)}
+                onToggleFav={toggleFav}
+                onSelect={(item) => navigate(`/room/${item.id}`)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RoomDetail() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const [room, setRoom] = useState(null);
+  const [visitDate, setVisitDate] = useState("");
+  const [note, setNote] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    api
+      .get(`/api/rooms/${id}`)
+      .then((res) => setRoom(res.data))
+      .catch(() => setRoom(null));
+  }, [id]);
+
+  const submitBooking = async (e) => {
+    e.preventDefault();
+    setMessage("");
+    try {
+      await api.post("/api/bookings", {
+        phong_tro_id: Number(id),
+        ngay_xem_du_kien: visitDate,
+        loi_nhan: note,
+      });
+      setMessage("Đã gửi yêu cầu đặt lịch hẹn xem phòng.");
+      setVisitDate("");
+      setNote("");
+    } catch (err) {
+      setMessage(err.response?.data?.detail || "Không thể gửi lịch hẹn.");
+    }
+  };
+
+  if (!room) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12">
+        <div className="card-surface p-8 text-center text-slate-500">Đang tải chi tiết phòng...</div>
+      </div>
+    );
+  }
+
+  const gallery = room.images?.length ? room.images : [];
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="card-surface overflow-hidden">
+        {gallery.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2 bg-slate-100">
+            {gallery.map((img) => (
+              <img
+                key={img.id || img.duong_dan_anh}
+                src={normalizeImageUrl(img.duong_dan_anh)}
+                alt={room.tieu_de}
+                className="w-full h-64 object-cover rounded-xl"
+              />
+            ))}
+          </div>
+        )}
+        <div className="p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-2xl font-bold text-slate-900">{room.tieu_de}</h1>
+            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
+              {room.trang_thai_phong === "con_trong" ? "Còn trống" : "Đã thuê"}
+            </span>
+          </div>
+          <p className="text-sm text-slate-600">📍 {room.dia_chi_chi_tiet}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3 rounded-xl bg-teal-50">
+              <div className="text-xs text-teal-700">Giá thuê / tháng</div>
+              <div className="font-bold text-teal-900">{Number(room.gia_thue).toLocaleString("vi-VN")} đ</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50">
+              <div className="text-xs text-slate-500">Tiền cọc</div>
+              <div className="font-bold text-slate-800">{Number(room.tien_coc || 0).toLocaleString("vi-VN")} đ</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50">
+              <div className="text-xs text-slate-500">Diện tích</div>
+              <div className="font-bold text-slate-800">{room.dien_tich} m²</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50">
+              <div className="text-xs text-slate-500">Điện / Nước</div>
+              <div className="font-bold text-slate-800">
+                {Number(room.gia_dien || 3500).toLocaleString("vi-VN")} / {Number(room.gia_nuoc || 15000).toLocaleString("vi-VN")}
+              </div>
+            </div>
+          </div>
+          {room.mo_ta && <p className="text-sm text-slate-700 leading-relaxed">{room.mo_ta}</p>}
+        </div>
+      </div>
+
+      {user?.role === "student" && (
+        <form onSubmit={submitBooking} className="card-surface p-6 space-y-4">
+          <h2 className="text-lg font-bold text-slate-900">Đặt lịch hẹn xem phòng trực tiếp</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <input
+              type="datetime-local"
+              required
+              value={visitDate}
+              onChange={(e) => setVisitDate(e.target.value)}
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Lời nhắn cho chủ trọ..."
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            className="px-5 py-2.5 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800"
+          >
+            Gửi yêu cầu đặt lịch
+          </button>
+          {message && <p className="text-sm text-teal-700 font-medium">{message}</p>}
+        </form>
+      )}
+    </div>
+  );
+}
+
+function AuthPage() {
+  const { login, register } = useAuth();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState("login");
+  const [form, setForm] = useState({
+    full_name: "",
+    email: "",
+    phone: "",
+    password: "",
+    role: "student",
+  });
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    try {
+      if (mode === "login") {
+        const profile = await login(form.email, form.password);
+        if (profile.role === "admin") navigate("/admin");
+        else if (profile.role === "landlord") navigate("/landlord");
+        else navigate("/student");
+      } else {
+        await register(form);
+        setMode("login");
+        setError("Đăng ký thành công. Hãy đăng nhập.");
+      }
+    } catch (err) {
+      setError(err.response?.data?.detail || "Xác thực thất bại.");
+    }
+  };
+
+  return (
+    <div className="max-w-md mx-auto px-4 py-12">
+      <form onSubmit={handleSubmit} className="card-surface p-6 space-y-4">
+        <h1 className="text-xl font-bold text-slate-900">
+          {mode === "login" ? "Đăng nhập TrọSV Đà Nẵng" : "Đăng ký tài khoản mới"}
+        </h1>
+        {mode === "register" && (
+          <>
+            <input
+              required
+              value={form.full_name}
+              onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
+              placeholder="Họ và tên"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <input
+              required
+              value={form.phone}
+              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              placeholder="Số điện thoại"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <select
+              value={form.role}
+              onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+            >
+              <option value="student">Sinh viên</option>
+              <option value="landlord">Chủ trọ</option>
+            </select>
+          </>
+        )}
+        <input
+          type="email"
+          required
+          value={form.email}
+          onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+          placeholder="Email"
+          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+        />
+        <input
+          type="password"
+          required
+          value={form.password}
+          onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+          placeholder="Mật khẩu"
+          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+        />
+        {error && <p className="text-sm text-rose-600">{error}</p>}
+        <button
+          type="submit"
+          className="w-full py-2.5 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800"
+        >
+          {mode === "login" ? "Đăng nhập" : "Đăng ký"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode((m) => (m === "login" ? "register" : "login"))}
+          className="w-full text-xs text-teal-700 hover:underline"
+        >
+          {mode === "login" ? "Chưa có tài khoản? Đăng ký ngay" : "Đã có tài khoản? Đăng nhập"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Dashboard() {
+  const { user } = useAuth();
+  const [favorites, setFavorites] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [myRooms, setMyRooms] = useState([]);
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === "student") {
+      api.get("/api/favorites/my").then((r) => setFavorites(r.data || [])).catch(() => {});
+      api.get("/api/bookings/my").then((r) => setBookings(r.data || [])).catch(() => {});
+    } else if (user.role === "landlord") {
+      api.get("/api/rooms/my/list").then((r) => setMyRooms(r.data || [])).catch(() => {});
+      api.get("/api/bookings/landlord").then((r) => setBookings(r.data || [])).catch(() => {});
+    } else if (user.role === "admin") {
+      api.get("/api/admin/stats").then((r) => setStats(r.data || null)).catch(() => {});
+    }
+  }, [user]);
+
+  if (!user) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-12">
+        <div className="card-surface p-8 text-center text-slate-600">Vui lòng đăng nhập để truy cập bảng điều khiển.</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <h1 className="text-2xl font-bold text-slate-900">
+        {user.role === "admin"
+          ? "Bảng điều khiển Quản trị viên"
+          : user.role === "landlord"
+          ? "Kênh Chủ trọ"
+          : "Kênh Sinh viên"}
+      </h1>
+
+      {user.role === "student" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="card-surface p-5">
+            <h2 className="font-bold text-slate-900 mb-3">Phòng yêu thích ({favorites.length})</h2>
+            <ul className="space-y-2 text-sm text-slate-700">
+              {favorites.map((item) => (
+                <li key={item.id} className="p-2.5 rounded-xl bg-slate-50">
+                  {item.tieu_de || `Phòng #${item.phong_tro_id}`}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="card-surface p-5">
+            <h2 className="font-bold text-slate-900 mb-3">Lịch hẹn của tôi ({bookings.length})</h2>
+            <ul className="space-y-2 text-sm text-slate-700">
+              {bookings.map((b) => (
+                <li key={b.id} className="p-2.5 rounded-xl bg-slate-50 flex justify-between">
+                  <span>{b.ngay_xem_du_kien}</span>
+                  <span className="font-semibold text-teal-700">{b.trang_thai}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {user.role === "landlord" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="card-surface p-5">
+            <h2 className="font-bold text-slate-900 mb-3">Bài đăng của tôi ({myRooms.length})</h2>
+            <ul className="space-y-2 text-sm text-slate-700">
+              {myRooms.map((r) => (
+                <li key={r.id} className="p-2.5 rounded-xl bg-slate-50 flex justify-between">
+                  <span>{r.tieu_de}</span>
+                  <span className="text-xs font-semibold text-teal-700">{r.trang_thai_duyet}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="card-surface p-5">
+            <h2 className="font-bold text-slate-900 mb-3">Lịch hẹn từ sinh viên ({bookings.length})</h2>
+            <ul className="space-y-2 text-sm text-slate-700">
+              {bookings.map((b) => (
+                <li key={b.id} className="p-2.5 rounded-xl bg-slate-50 flex justify-between">
+                  <span>{b.ngay_xem_du_kien}</span>
+                  <span className="font-semibold text-teal-700">{b.trang_thai}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {user.role === "admin" && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="card-surface p-4">
+            <div className="text-xs text-slate-500">Tổng người dùng</div>
+            <div className="text-2xl font-bold text-slate-900">{stats?.total_users ?? "-"}</div>
+          </div>
+          <div className="card-surface p-4">
+            <div className="text-xs text-slate-500">Tổng phòng trọ</div>
+            <div className="text-2xl font-bold text-teal-700">{stats?.total_rooms ?? "-"}</div>
+          </div>
+          <div className="card-surface p-4">
+            <div className="text-xs text-slate-500">Tin chờ duyệt</div>
+            <div className="text-2xl font-bold text-amber-600">{stats?.pending_rooms ?? "-"}</div>
+          </div>
+          <div className="card-surface p-4">
+            <div className="text-xs text-slate-500">Lịch hẹn xem phòng</div>
+            <div className="text-2xl font-bold text-slate-900">{stats?.total_bookings ?? "-"}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Shell() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  const activeTab = pathname.startsWith("/admin")
+    ? "admin"
+    : pathname.startsWith("/landlord")
+    ? "landlord"
+    : pathname.startsWith("/student")
+    ? "student"
+    : "home";
+
+  const handleNavigate = (tab) => {
+    navigate(tab === "home" ? "/" : `/${tab}`);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar
+        user={user}
+        activeTab={activeTab}
+        onNavigate={handleNavigate}
+        onLogout={() => {
+          logout();
+          navigate("/");
+        }}
+        onOpenAuth={() => navigate("/auth")}
+      />
+      <main className="flex-1">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/room/:id" element={<RoomDetail />} />
+          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/student" element={<Dashboard />} />
+          <Route path="/landlord" element={<Dashboard />} />
+          <Route path="/admin" element={<Dashboard />} />
+        </Routes>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Shell />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
+
+createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
