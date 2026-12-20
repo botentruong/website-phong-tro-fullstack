@@ -1,15 +1,13 @@
 import os
+import bcrypt
 from sqlalchemy import create_engine, text
-from passlib.context import CryptContext
 
 DATABASE_URL = os.environ["DATABASE_URL"]
 engine = create_engine(DATABASE_URL)
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def hash_pw(raw: str) -> str:
-    return pwd_context.hash(raw)
-
+    return bcrypt.hashpw(raw.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 def run_seed():
     with engine.begin() as conn:
