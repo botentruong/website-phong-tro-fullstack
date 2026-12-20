@@ -9,6 +9,7 @@ engine = create_engine(DATABASE_URL)
 def hash_pw(raw: str) -> str:
     return bcrypt.hashpw(raw.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
+
 def run_seed():
     with engine.begin() as conn:
         # 1. Khu vực (6 khu vực)
@@ -41,22 +42,22 @@ def run_seed():
 
         users = [
             # 6 Sinh viên
-            ("Sinh viên 1", "sv1.hoakhanh@example.edu.vn", "0905111001", pw_sv, "STUDENT", True),
-            ("Sinh viên 2", "sv2.hoakhanh@example.edu.vn", "0905111002", pw_sv, "STUDENT", True),
-            ("Sinh viên 3", "sv3.hoakhanh@example.edu.vn", "0905111003", pw_sv, "STUDENT", True),
-            ("Sinh viên 4", "sv4.hoakhanh@example.edu.vn", "0905111004", pw_sv, "STUDENT", True),
-            ("Sinh viên 5", "sv5.hoakhanh@example.edu.vn", "0905111005", pw_sv, "STUDENT", True),
-            ("Sinh viên 6", "sv6.hoakhanh@example.edu.vn", "0905111006", pw_sv, "STUDENT", True),
+            ("Sinh viên 1", "sv1.hoakhanh@example.edu.vn", "0905111001", pw_sv, "student", True),
+            ("Sinh viên 2", "sv2.hoakhanh@example.edu.vn", "0905111002", pw_sv, "student", True),
+            ("Sinh viên 3", "sv3.hoakhanh@example.edu.vn", "0905111003", pw_sv, "student", True),
+            ("Sinh viên 4", "sv4.hoakhanh@example.edu.vn", "0905111004", pw_sv, "student", True),
+            ("Sinh viên 5", "sv5.hoakhanh@example.edu.vn", "0905111005", pw_sv, "student", True),
+            ("Sinh viên 6", "sv6.hoakhanh@example.edu.vn", "0905111006", pw_sv, "student", True),
             # 6 Chủ trọ
-            ("Chủ trọ 1", "chutro1.lienchieu@example.com", "0905222001", pw_ct, "LANDLORD", True),
-            ("Chủ trọ 2", "chutro2.lienchieu@example.com", "0905222002", pw_ct, "LANDLORD", True),
-            ("Chủ trọ 3", "chutro3.lienchieu@example.com", "0905222003", pw_ct, "LANDLORD", True),
-            ("Chủ trọ 4", "chutro4.lienchieu@example.com", "0905222004", pw_ct, "LANDLORD", True),
-            ("Chủ trọ 5", "chutro5.lienchieu@example.com", "0905222005", pw_ct, "LANDLORD", True),
-            ("Chủ trọ 6", "chutro6.lienchieu@example.com", "0905222006", pw_ct, "LANDLORD", True),
+            ("Chủ trọ 1", "chutro1.lienchieu@example.com", "0905222001", pw_ct, "landlord", True),
+            ("Chủ trọ 2", "chutro2.lienchieu@example.com", "0905222002", pw_ct, "landlord", True),
+            ("Chủ trọ 3", "chutro3.lienchieu@example.com", "0905222003", pw_ct, "landlord", True),
+            ("Chủ trọ 4", "chutro4.lienchieu@example.com", "0905222004", pw_ct, "landlord", True),
+            ("Chủ trọ 5", "chutro5.lienchieu@example.com", "0905222005", pw_ct, "landlord", True),
+            ("Chủ trọ 6", "chutro6.lienchieu@example.com", "0905222006", pw_ct, "landlord", True),
             # 2 Admin
-            ("Quản trị viên 1", "admin1.hethong@example.com", "0905333001", pw_ad, "ADMIN", True),
-            ("Quản trị viên 2", "admin2.hethong@example.com", "0905333002", pw_ad, "ADMIN", True),
+            ("Quản trị viên 1", "admin1.hethong@example.com", "0905333001", pw_ad, "admin", True),
+            ("Quản trị viên 2", "admin2.hethong@example.com", "0905333002", pw_ad, "admin", True),
         ]
 
         for full_name, email, phone, pw_hash, role, active in users:
@@ -79,13 +80,13 @@ def run_seed():
         sv_ids = [
             r[0]
             for r in conn.execute(
-                text("SELECT id FROM users WHERE role = 'STUDENT' ORDER BY id")
+                text("SELECT id FROM users WHERE role = 'student' ORDER BY id")
             ).fetchall()
         ]
         ct_ids = [
             r[0]
             for r in conn.execute(
-                text("SELECT id FROM users WHERE role = 'LANDLORD' ORDER BY id")
+                text("SELECT id FROM users WHERE role = 'landlord' ORDER BY id")
             ).fetchall()
         ]
 
